@@ -5,6 +5,8 @@
     "lib": ["ES2021", "ES2022.Object", "ES2023.Array", "DOM"],
     "module": "NodeNext",
     "moduleResolution": "nodenext",
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
     "esModuleInterop": true,
     "noImplicitReturns": true,
     "declaration": false,

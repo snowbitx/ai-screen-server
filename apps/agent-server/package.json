@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "langgraphjs dev --no-brower",
     "build": "tsc",
+    "rag": "node --env-file=.env src/scripts/build-echarts-rag.ts",
     "clean": "rm -rf dist",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=\\.test\\.ts$ --testPathIgnorePatterns=\\.int\\.test\\.ts$",
     "test:int": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=\\.int\\.test\\.ts$",
@@ -22,6 +23,9 @@
     "@langchain/core": "^1.2.3",
     "@langchain/langgraph": "^1.4.8",
     "@langchain/openai": "1.5.6",
+    "better-sqlite3": "^13.2.0",
+    "entities": "^9.0.0",
+    "sqlite-vec": "^0.1.9",
     "zod": "^4.4.3"
   },
   "devDependencies": {
