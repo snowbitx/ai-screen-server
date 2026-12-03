@@ -2,6 +2,7 @@ import { MessagesValue, StateSchema } from '@langchain/langgraph'
 import { z } from 'zod'
 import { ClassificationSchema } from './classification.js'
 import { PlanEditSchema } from './task-nodes/planEdit.js'
+import { ActionSchemaType } from './action.js'
 
 // z.record(z.string(), z.json()) 表示是对象 第一个参数是 key需要是字符串，第二个参数是对象的值-可以转json的数据（非map和set）
 export const State = new StateSchema({
@@ -11,10 +12,11 @@ export const State = new StateSchema({
   page: z.record(z.string(), z.json()),
   // 选中的节点
   selectedNodeIds: z.array(z.string()),
-  // 无聊哦及画布的描述 让ai理解
+  // 物料、画布和数据源的 Schema 定义，供 AI 理解
   schema: z.object({
     material: z.array(z.record(z.string(), z.json())),
     canvas: z.record(z.string(), z.json()),
+    dataSource: z.record(z.string(), z.json()),
   }),
   // 用户意图
   classification: ClassificationSchema,
@@ -24,15 +26,10 @@ export const State = new StateSchema({
   actions: z
     .array(
       z.object({
-        type: z.enum(['add_node', 'update_node', 'remove_node']),
-        node: z.record(z.string(), z.json()),
+        type: ActionSchemaType,
+        node: z.record(z.string(), z.json()).optional(),
+        dataSource: z.record(z.string(), z.json()).optional(),
       })
     )
     .default([]),
-  action: z
-    .object({
-      type: z.enum(['add_node', 'update_node']),
-      node: z.record(z.string(), z.json()),
-    })
-    .nullable(),
 })

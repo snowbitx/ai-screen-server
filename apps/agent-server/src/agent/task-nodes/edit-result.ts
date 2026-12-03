@@ -22,5 +22,5 @@ export async function handleEditResult(state) {
     ),
   ])
 
-  return { messages: [response], actions: [], action: null }
+  return { messages: [response], actions: [] }
 }

@@ -15,10 +15,14 @@ import { HumanMessage } from '@langchain/core/messages'
 import { createAgent, toolStrategy } from 'langchain'
 import { createChatModel, createNonStreamingModel } from '../../ai/model.js'
 import { searchEChartsOptions } from '../../rag/search-echarts-options.js'
-
-const ADD_NODE = 'add_node' as const
-const UPDATE_NODE = 'update_node' as const
-const REMOVE_NODE = 'remove_node' as const
+import {
+  ADD_DATA_SOURCE,
+  ADD_NODE,
+  REMOVE_NODE,
+  UPDATE_NODE,
+  UPDATE_DATA_SOURCE,
+} from '../action.js'
+import { generateDataSource, updateDataSource } from './dataSource.js'
 
 /**
  * 按 editPlan 的顺序逐项执行，生成编辑动作
@@ -36,6 +40,34 @@ export async function handleEditTask(state) {
       actions.push({
         node,
         type: ADD_NODE,
+      })
+    }
+
+    if (action === ADD_DATA_SOURCE) {
+      const dataSource = await generateDataSource(
+        prompt,
+        state.schema.dataSource
+      )
+      actions.push({
+        type: ADD_DATA_SOURCE,
+        node: dataSource,
+      })
+    }
+
+    if (action === UPDATE_DATA_SOURCE) {
+      const currentDataSource = state.page.dataSources.find(
+        item => item.id === id
+      )
+      if (!currentDataSource) throw new Error(`数据源不存在：${id}`)
+
+      const dataSource = await updateDataSource(
+        prompt,
+        currentDataSource,
+        state.schema.dataSource
+      )
+      actions.push({
+        type: UPDATE_DATA_SOURCE,
+        node: dataSource,
       })
     }
 
