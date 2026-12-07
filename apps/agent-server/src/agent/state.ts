@@ -28,6 +28,7 @@ export const State = new StateSchema({
       z.object({
         type: ActionSchemaType,
         node: z.record(z.string(), z.json()).optional(),
+        // 此项目中使用了node为通用参数，未使用dataSource
         dataSource: z.record(z.string(), z.json()).optional(),
       })
     )

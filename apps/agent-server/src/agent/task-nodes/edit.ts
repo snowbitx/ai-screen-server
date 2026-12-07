@@ -43,6 +43,7 @@ export async function handleEditTask(state) {
       })
     }
 
+    // node 是通用 payload：节点动作放节点，数据源动作放数据源，所以不用特意改成dataSource
     if (action === ADD_DATA_SOURCE) {
       const dataSource = await generateDataSource(
         prompt,
