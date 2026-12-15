@@ -18,7 +18,7 @@ export async function handleEditResult(state) {
     ...state.messages,
     new HumanMessage(
       `已经完成的动作：
-     ${JSON.stringify(state.actions)}`
+     ${JSON.stringify(state.taskResults)}`
     ),
   ])
 

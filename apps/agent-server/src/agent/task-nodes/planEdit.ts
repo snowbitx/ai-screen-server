@@ -1,7 +1,14 @@
 import { z } from 'zod'
 import { AIMessage, SystemMessage } from '@langchain/core/messages'
 import { createNonStreamingModel } from '../../ai/model.js'
-import { ActionSchemaType } from '../action.js'
+import {
+  ADD_DATA_SOURCE,
+  ADD_NODE,
+  REMOVE_NODE,
+  UPDATE_DATA_SOURCE,
+  UPDATE_NODE,
+  ActionSchemaType,
+} from '../action.js'
 
 export const PlanEditSchema = z.object({
   action: ActionSchemaType,
@@ -32,16 +39,47 @@ export async function handlePlanEdit(state) {
       dataDescription: item.dataDescription,
     }
   })
+  const materialTypeSchema = z
+    .enum(materials.map(item => item.type))
+    .describe('节点的类型，必须是可用物料中的类型')
+  const taskPromptSchema = z
+    .string()
+    .describe('传给节点生成或修改模型的提示词，包括内容、样式和布局要求等')
+  const modelPlanEditSchema = z.discriminatedUnion('action', [
+    z.object({
+      action: z.literal(ADD_NODE),
+      id: z.null(),
+      type: materialTypeSchema,
+      prompt: taskPromptSchema,
+    }),
+    z.object({
+      action: z.literal(UPDATE_NODE),
+      id: z.string().describe('要修改的节点的 ID'),
+      type: materialTypeSchema,
+      prompt: taskPromptSchema,
+    }),
+    z.object({
+      action: z.literal(REMOVE_NODE),
+      id: z.string().describe('要删除的节点的 ID'),
+      type: materialTypeSchema,
+      prompt: taskPromptSchema,
+    }),
+    z.object({
+      action: z.literal(ADD_DATA_SOURCE),
+      id: z.uuid().describe('为新数据源生成的 UUID'),
+      type: z.null(),
+      prompt: taskPromptSchema,
+    }),
+    z.object({
+      action: z.literal(UPDATE_DATA_SOURCE),
+      id: z.string().describe('要修改的数据源的 ID'),
+      type: z.null(),
+      prompt: taskPromptSchema,
+    }),
+  ])
   const model = createNonStreamingModel().withStructuredOutput(
     z.object({
-      editPlan: z.array(
-        PlanEditSchema.extend({
-          type: z
-            .enum(materials.map(item => item.type))
-            .nullable()
-            .describe('节点的类型，必须是可用物料中的类型；数据源操作为 null'),
-        })
-      ),
+      editPlan: z.array(modelPlanEditSchema),
       message: z
         .string()
         .nullable()
@@ -63,8 +101,13 @@ export async function handlePlanEdit(state) {
       - 每项 prompt 必须能独立说明该节点的内容、样式和布局要求。
 
       数据源规则：
-      - 用户要创建、添加、准备一份静态数据或 API 数据源时使用 add_data_source，id 和 type 为 null。
+      - 用户要创建、添加、准备一份静态数据或 API 数据源时使用 add_data_source；type 为 null，id 必须是为新数据源生成的合法 UUID。
       - 用户要修改已有数据源的名称、数据或 API 配置时使用 update_data_source；从已有数据源中复制真实 id，type 为 null。
+      - 创建数据源时，必须为 id 生成合法 UUID。
+      - 数据源任务必须排在所有依赖它的节点任务之前。
+      - 节点任务必须复制对应数据源的 UUID。
+      - 节点任务必须要求把 UUID 写入节点 dataId。
+      - 同一数据源供多个节点使用时，多个节点任务复制同一个 UUID。
       - 用户要把已有数据源绑定、关联或应用到图表节点时使用 update_node，不要使用 update_data_source，也不要创建新的数据源。
       - 绑定数据源时，必须从已有节点复制目标节点的真实 id 和 type，并在 prompt 中写明数据源的真实 id、name 和 dataDescription。
       - 用户要根据已有数据源创建新图表时使用 add_node，id 为 null，type 为匹配的图表物料类型；在 prompt 中写明数据源的真实 id、name 和 dataDescription。
@@ -111,10 +154,17 @@ export async function handlePlanEdit(state) {
           result.message || '请明确要操作的节点、数据源和具体要求。'
         ),
       ],
+      editPlan: [],
+      taskResults: [],
+      actions: [],
+      currentTaskIndex: 0,
     }
   }
 
   return {
     editPlan: result.editPlan,
+    taskResults: [],
+    actions: [],
+    currentTaskIndex: 0,
   }
 }

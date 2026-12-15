@@ -1,6 +1,7 @@
 import { END, START, StateGraph } from '@langchain/langgraph'
 import { State } from './state.js'
 import {
+  handleDataSourceTask,
   handleEditTask,
   handleEditResult,
   handleMessageTask,
@@ -8,6 +9,21 @@ import {
   handlePlanEdit,
 } from './task-nodes/index.js'
 import { classifyTask } from './classification.js'
+import { ADD_DATA_SOURCE, UPDATE_DATA_SOURCE } from './action.js'
+
+function routeTask(state) {
+  if (state.editPlan.length === 0) return END
+
+  const { action } = state.editPlan[state.currentTaskIndex] || {}
+
+  if (!action) return 'handleEditResult'
+
+  if ([ADD_DATA_SOURCE, UPDATE_DATA_SOURCE].includes(action)) {
+    return 'handleDataSourceTask'
+  }
+
+  return 'handleEditTask'
+}
 
 // 每个node均是一个函数，行参是state，节点返回值都会合并入state中
 const builder = new StateGraph(State)
@@ -15,6 +31,7 @@ const builder = new StateGraph(State)
   .addNode('handleMessageTask', handleMessageTask)
   .addNode('handlePageTask', handlePageTask)
   .addNode('handleEditTask', handleEditTask)
+  .addNode('handleDataSourceTask', handleDataSourceTask)
   // 添加一个 planEdit 节点
   .addNode('handlePlanEdit', handlePlanEdit)
   .addNode('handleEditResult', handleEditResult)
@@ -25,11 +42,11 @@ const builder = new StateGraph(State)
     page: 'handlePageTask',
     edit: 'handlePlanEdit',
   })
-  // 先走 planEdit 完成后再走 editTask
-  .addEdge('handlePlanEdit', 'handleEditTask')
+  .addConditionalEdges('handlePlanEdit', routeTask)
+  .addConditionalEdges('handleDataSourceTask', routeTask)
+  .addConditionalEdges('handleEditTask', routeTask)
   .addEdge('handleMessageTask', END)
   .addEdge('handlePageTask', END)
-  .addEdge('handleEditTask', 'handleEditResult')
   .addEdge('handleEditResult', END)
 
 // addConditionalEdges(

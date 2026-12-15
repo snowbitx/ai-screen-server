@@ -4,6 +4,13 @@ import { ClassificationSchema } from './classification.js'
 import { PlanEditSchema } from './task-nodes/planEdit.js'
 import { ActionSchemaType } from './action.js'
 
+const Action = z
+  .object({
+    type: ActionSchemaType,
+    node: z.record(z.string(), z.json()),
+  })
+  .describe('前端要执行的动作')
+
 // z.record(z.string(), z.json()) 表示是对象 第一个参数是 key需要是字符串，第二个参数是对象的值-可以转json的数据（非map和set）
 export const State = new StateSchema({
   // MessagesValue 节点状态会与之前的节点返回值合并
@@ -25,14 +32,9 @@ export const State = new StateSchema({
   // 编辑计划
   editPlan: z.array(PlanEditSchema).default([]),
   // 编辑动作
-  actions: z
-    .array(
-      z.object({
-        type: ActionSchemaType,
-        node: z.record(z.string(), z.json()).optional(),
-        // 此项目中使用了node为通用参数，未使用dataSource
-        dataSource: z.record(z.string(), z.json()).optional(),
-      })
-    )
-    .default([]),
+  actions: z.array(Action).default([]),
+  // 本轮已经完成的任务结果
+  taskResults: z.array(Action).default([]),
+  // 当前执行到第几项
+  currentTaskIndex: z.number().default(0),
 })

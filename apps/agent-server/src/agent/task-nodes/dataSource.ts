@@ -1,7 +1,53 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages'
 import { createNonStreamingModel } from '../../ai/model.js'
+import { ADD_DATA_SOURCE, UPDATE_DATA_SOURCE } from '../action.js'
 
-export async function generateDataSource(prompt: string, dataSourceJsonSchema) {
+/**
+ * 按当前数据源任务生成完整数据源，并使用规划阶段分配的 ID
+ */
+export async function handleDataSourceTask(state) {
+  const task = state.editPlan[state.currentTaskIndex]
+  const { id, action, prompt } = task
+  let node
+
+  if (action === ADD_DATA_SOURCE) {
+    node = await generateDataSource(prompt, state, id)
+  }
+
+  if (action === UPDATE_DATA_SOURCE) {
+    const currentDataSource =
+      state.taskResults
+        .filter(item =>
+          [ADD_DATA_SOURCE, UPDATE_DATA_SOURCE].includes(item.type)
+        )
+        .map(item => item.node)
+        .reverse()
+        .find(item => item.id === id) ??
+      state.page.dataSources.find(item => item.id === id)
+
+    if (!currentDataSource) throw new Error(`数据源不存在：${id}`)
+
+    node = await updateDataSource(
+      prompt,
+      currentDataSource,
+      state.schema.dataSource
+    )
+  }
+
+  const currentAction = {
+    type: action,
+    node,
+  }
+
+  return {
+    actions: [currentAction],
+    taskResults: [...state.taskResults, currentAction],
+    currentTaskIndex: state.currentTaskIndex + 1,
+  }
+}
+
+export async function generateDataSource(prompt: string, state, id: string) {
+  const dataSourceJsonSchema = state.schema.dataSource
   const model = createNonStreamingModel().withStructuredOutput(
     dataSourceJsonSchema,
     {
@@ -17,7 +63,7 @@ export async function generateDataSource(prompt: string, dataSourceJsonSchema) {
 
       通用规则：
       - name 使用当前任务要求中的展示名称，沿用用户语言，可以是中文。
-      - id 是必填占位字段，填写任意字符串即可；程序会用 UUID 覆盖。
+      - id 是必填占位字段，填写任意字符串即可；程序会使用规划阶段分配的 ID 覆盖。
       - dataDescription 只描述 data 的结构、字段类型和业务含义，必须与 data 一致，不要复制完整数据。
 
       静态数据源规则：
@@ -41,7 +87,7 @@ export async function generateDataSource(prompt: string, dataSourceJsonSchema) {
     new HumanMessage(prompt),
   ])
 
-  return { ...data, id: crypto.randomUUID() }
+  return { ...data, id }
 }
 
 export async function updateDataSource(
