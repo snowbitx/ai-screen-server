@@ -12,6 +12,8 @@ export const State = new StateSchema({
   page: z.record(z.string(), z.json()),
   // 选中的节点
   selectedNodeIds: z.array(z.string()),
+  // 数据源摘要，供规划模型理解已有数据源
+  dataSources: z.array(z.record(z.string(), z.json())).default([]),
   // 物料、画布和数据源的 Schema 定义，供 AI 理解
   schema: z.object({
     material: z.array(z.record(z.string(), z.json())),
