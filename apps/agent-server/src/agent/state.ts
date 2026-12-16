@@ -23,6 +23,7 @@ export const State = new StateSchema({
   dataSources: z.array(z.record(z.string(), z.json())).default([]),
   // 物料、画布和数据源的 Schema 定义，供 AI 理解
   schema: z.object({
+    version: z.number().optional(),
     material: z.array(z.record(z.string(), z.json())),
     canvas: z.record(z.string(), z.json()),
     dataSource: z.record(z.string(), z.json()),

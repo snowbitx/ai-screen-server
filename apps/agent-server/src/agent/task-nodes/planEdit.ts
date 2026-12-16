@@ -18,6 +18,7 @@ export const PlanEditSchema = z.object({
     .describe('要操作的节点或数据源 ID；add_node 和 add_data_source 时为 null'),
   type: z.string().nullable().describe('节点的物料类型；数据源操作时为 null'),
   prompt: z.string().describe('传给后续执行节点的完整要求'),
+  title: z.string().describe('用简短的方式，描述一下任务名称'),
 })
 
 export async function handlePlanEdit(state) {
@@ -43,31 +44,31 @@ export async function handlePlanEdit(state) {
     .string()
     .describe('传给节点生成或修改模型的提示词，包括内容、样式和布局要求等')
   const modelPlanEditSchema = z.discriminatedUnion('action', [
-    z.object({
+    PlanEditSchema.extend({
       action: z.literal(ADD_NODE),
       id: z.null(),
       type: materialTypeSchema,
       prompt: taskPromptSchema,
     }),
-    z.object({
+    PlanEditSchema.extend({
       action: z.literal(UPDATE_NODE),
       id: z.string().describe('要修改的节点的 ID'),
       type: materialTypeSchema,
       prompt: taskPromptSchema,
     }),
-    z.object({
+    PlanEditSchema.extend({
       action: z.literal(REMOVE_NODE),
       id: z.string().describe('要删除的节点的 ID'),
       type: materialTypeSchema,
       prompt: taskPromptSchema,
     }),
-    z.object({
+    PlanEditSchema.extend({
       action: z.literal(ADD_DATA_SOURCE),
       id: z.uuid().describe('为新数据源生成的 UUID'),
       type: z.null(),
       prompt: taskPromptSchema,
     }),
-    z.object({
+    PlanEditSchema.extend({
       action: z.literal(UPDATE_DATA_SOURCE),
       id: z.string().describe('要修改的数据源的 ID'),
       type: z.null(),
@@ -91,6 +92,7 @@ export async function handlePlanEdit(state) {
   const result = await model.invoke([
     new SystemMessage(`
       请把用户要求整理成按执行顺序排列的 editPlan，每项只处理一个对象。
+      - 每项任务都要填写简短的 title，用于向用户展示当前任务名称。
       节点编辑规则：
       - add_node 的 id 为 null。
       - update_node 和 remove_node 必须复制已有节点的真实 id 和 type。
@@ -100,7 +102,7 @@ export async function handlePlanEdit(state) {
       数据源规则：
       - 用户要创建、添加、准备一份静态数据或 API 数据源时使用 add_data_source；type 为 null，id 必须是为新数据源生成的合法 UUID。
       - 用户要修改已有数据源的名称、数据或 API 配置时使用 update_data_source；从已有数据源中复制真实 id，type 为 null。
-      - 创建数据源时，必须为 id 生成合法 UUID。
+      - 创建数据源时，必须为 id 生成合法 UUID，且不能与已有节点、数据源 ID 重复。
       - 数据源任务必须排在所有依赖它的节点任务之前。
       - 节点任务必须复制对应数据源的 UUID。
       - 节点任务必须要求把 UUID 写入节点 dataId。
