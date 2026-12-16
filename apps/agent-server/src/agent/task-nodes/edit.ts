@@ -31,16 +31,7 @@ function getDataSourcesPrompt(state, prompt) {
     .filter(item => [ADD_DATA_SOURCE, UPDATE_DATA_SOURCE].includes(item.type))
     .map(item => item.node)
 
-  const sourceList = state.dataSources?.length
-    ? state.dataSources
-    : state.page.dataSources || []
-  const latestById = new Map()
-
-  for (const item of [...sourceList, ...taskDataSources]) {
-    if (item?.id) latestById.set(item.id, item)
-  }
-
-  const dataSources = [...latestById.values()].filter(item =>
+  const dataSources = [...state.dataSources, ...taskDataSources].filter(item =>
     prompt.includes(item.id)
   )
 
@@ -70,22 +61,21 @@ function getDataSourcesPrompt(state, prompt) {
  */
 export async function handleEditTask(state) {
   const plan = state.editPlan[state.currentTaskIndex]
+  let node
   const { type, id, action, prompt } = plan
   const schema = state.schema.material.find(item => item.type === type)
-  const currentNode = state.page.nodes.find(node => node.id === id)
-  let node
 
   if (action === ADD_NODE) {
     node = await generateNode(schema, prompt, state)
   }
 
+  const currentNode = state.page.nodes.find(item => item.id === id)
+
   if (action === UPDATE_NODE) {
-    if (!currentNode) throw new Error(`节点不存在：${id}`)
     node = await updateNode(currentNode, schema, prompt, state)
   }
 
   if (action === REMOVE_NODE) {
-    if (!currentNode) throw new Error(`节点不存在：${id}`)
     node = currentNode
   }
 

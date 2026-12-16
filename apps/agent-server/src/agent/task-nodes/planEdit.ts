@@ -28,10 +28,7 @@ export async function handlePlanEdit(state) {
     }
   })
   const nodes = state.page.nodes
-  const sourceList = state.dataSources?.length
-    ? state.dataSources
-    : state.page.dataSources || []
-  const dataSources = sourceList.map(item => {
+  const dataSources = state.dataSources.map(item => {
     return {
       id: item.id,
       name: item.name,
