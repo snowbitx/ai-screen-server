@@ -46,11 +46,11 @@ const builder = new StateGraph(State)
     edit: 'handlePlanEdit',
   })
   .addConditionalEdges('handlePlanEdit', routeTask)
+  .addConditionalEdges('handlePageTask', routeTask)
   .addConditionalEdges('handleDataSourceTask', routeTask)
   .addConditionalEdges('handleEventTask', routeTask)
   .addConditionalEdges('handleEditTask', routeTask)
   .addEdge('handleMessageTask', END)
-  .addEdge('handlePageTask', END)
   .addEdge('handleEditResult', END)
 
 // addConditionalEdges(

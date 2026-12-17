@@ -16,16 +16,48 @@ export const PlanEditSchema = z.object({
   id: z
     .string()
     .nullable()
-    .describe('要操作的节点或数据源 ID；add_node 和 add_data_source 时为 null'),
-  type: z.string().nullable().describe('节点的物料类型；数据源操作时为 null'),
-  prompt: z.string().describe('传给后续执行节点的完整要求'),
+    .describe(
+      '当前任务所操作的节点或数据源自身的 id；新增节点时为 null，节点 UUID 由后续节点生成器中的程序生成；修改、删除和设置事件时填写目标对象的真实 id；绑定的数据源 ID 写入 prompt'
+    ),
+  type: z
+    .string()
+    .nullable()
+    .describe('节点的类型，如果操作的是数据源，则为 null'),
+  prompt: z
+    .string()
+    .describe('传给节点生成或修改模型的提示词，包括内容、样式和布局要求等。'),
   title: z.string().describe('用简短的方式，描述一下任务名称'),
   eventName: z
     .string()
     .nullable()
-    .optional()
-    .describe('修改事件时目标事件的名称，新增事件时为 null'),
+    .describe('要设置事件的名称，新增事件时为 null，修改事件时为已有事件的 name'),
+  dataId: z
+    .string()
+    .nullable()
+    .describe('节点绑定数据源的 uuid，如果没有绑定数据源则为 null'),
 })
+
+export function replaceDataSourceIds(editPlan) {
+  const uuidMap: Record<string, string> = {}
+  return editPlan.map(item => {
+    const nextItem = { ...item }
+    if (nextItem.action === ADD_DATA_SOURCE) {
+      const oldId = nextItem.id
+      nextItem.id = crypto.randomUUID()
+      uuidMap[oldId] = nextItem.id
+    }
+
+    if (nextItem.action === ADD_NODE || nextItem.action === UPDATE_NODE) {
+      const { dataId, prompt } = nextItem
+      if (dataId && uuidMap[dataId]) {
+        nextItem.dataId = uuidMap[dataId]
+        nextItem.prompt = prompt.replaceAll(dataId, uuidMap[dataId])
+      }
+    }
+
+    return nextItem
+  })
+}
 
 export async function handlePlanEdit(state) {
   const materials = state.schema.material.map(item => {

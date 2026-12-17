@@ -13,7 +13,7 @@
  */
 import { HumanMessage } from '@langchain/core/messages'
 import { createAgent, toolStrategy } from 'langchain'
-import { createChatModel, createNonStreamingModel } from '../../ai/model.js'
+import { createNonStreamingModel } from '../../ai/model.js'
 import { searchEChartsOptions } from '../../rag/search-echarts-options.js'
 import {
   ADD_DATA_SOURCE,
@@ -26,33 +26,31 @@ import {
 /**
  * 从已有数据源和本轮结果中找出当前节点任务依赖的数据源
  */
-function getDataSourcesPrompt(state, prompt) {
-  // 从taskResults中取确保是最新的datasource
-  // 里的 node 是通用 payload 字段：节点动作放节点，数据源动作放数据源，所以取 item.node 是数据源对象
+function getDataSourcesPrompt(state, dataId) {
   const taskDataSources = state.taskResults
     .filter(item => [ADD_DATA_SOURCE, UPDATE_DATA_SOURCE].includes(item.type))
     .map(item => item.node)
 
-  const dataSources = [...state.dataSources, ...taskDataSources].filter(item =>
-    prompt.includes(item.id)
+  const dataSources = [...state.dataSources, ...taskDataSources].filter(
+    item => dataId === item.id
   )
 
   if (dataSources.length > 0) {
     return `
-       数据源绑定规则：
-       - 如果用户要求根据已有数据源创建图表，把提示词中给出的真实数据源 id 写入节点 dataId。
-       - 前端会根据 dataId 找到数据源，并将数据源的 data 自动绑定到 ECharts 的 dataset.source。
-       - 根据数据源的 dataDescription 使用真实字段设置 series.encode。
-       - 不要把数据源的完整数据写入 props.option.dataset.source。
-       - 柱状图的 series.type 为 bar，折线图的 series.type 为 line，面积图的 series.type 为 line 并设置 areaStyle；这三类图表必须生成 xAxis 和 yAxis，并将分类、名称或时间字段写入 encode.x，数值指标字段写入 encode.y。
-       - 饼图的 series.type 为 pie，将分类或名称字段写入 encode.itemName，数值指标字段写入 encode.value，不需要生成 xAxis 和 yAxis。
-       - 图表绑定对象数组数据源时，悬浮提示使用 tooltip.trigger 和 series.encode.tooltip 配置。
-       - 正常应该生成 tooltip，让它自动映射，但是不要生成 tooltip.formatter。
-       - 用户明确指定字段时以用户要求为准；否则根据 dataDescription 中的字段类型和业务含义推断。
-       - 只能使用 dataDescription 中真实存在的字段，不能编造字段名。
+      数据源绑定规则：
+      - 如果用户要求根据已有数据源创建图表，把提示词中给出的真实数据源 id 写入节点 dataId。
+      - 前端会根据 dataId 找到数据源，并将数据源的 data 自动绑定到 ECharts 的 dataset.source 中，禁止模型自动生成 dataset，除非用户明确要求自己生成 dataset。
+      - 根据数据源的 dataDescription 使用真实字段设置 series.encode。
+      - 不要把数据源的完整数据写入 props.option.dataset.source。
+      - 柱状图的 series.type 为 bar，折线图的 series.type 为 line，面积图的 series.type 为 line 并设置 areaStyle；这三类图表必须生成 xAxis 和 yAxis，并将分类、名称或时间字段写入 encode.x，数值指标字段写入 encode.y。
+      - 饼图的 series.type 为 pie，将分类或名称字段写入 encode.itemName，数值指标字段写入 encode.value，不需要生成 xAxis 和 yAxis。
+      - 图表绑定对象数组数据源时，悬浮提示使用 tooltip.trigger 和 series.encode.tooltip 配置。
+      - 正常应该生成 tooltip，让它自动映射，但是不要生成 tooltip.formatter。
+      - 用户明确指定字段时以用户要求为准；否则根据 dataDescription 中的字段类型和业务含义推断。
+      - 只能使用 dataDescription 中真实存在的字段，不能编造字段名。
 
-       当前任务依赖以下数据源：
-       ${JSON.stringify(dataSources, null, 2)}`
+      当前任务依赖以下数据源：
+      ${JSON.stringify(dataSources, null, 2)}`
   }
 
   return ''
@@ -62,43 +60,45 @@ function getDataSourcesPrompt(state, prompt) {
  * 每次只执行当前下标对应的一项节点任务
  */
 export async function handleEditTask(state) {
-  const plan = state.editPlan[state.currentTaskIndex]
+  const index = state.currentTaskIndex
+  const task = state.editPlan[index]
+
   let node
-  const { type, id, action, prompt } = plan
+  const { type, id, action, prompt, dataId } = task
   const schema = state.schema.material.find(item => item.type === type)
 
   if (action === ADD_NODE) {
-    node = await generateNode(schema, prompt, state)
+    node = await generateNode(schema, prompt, state, dataId)
   }
 
   const currentNode = state.page.nodes.find(item => item.id === id)
 
   if (action === UPDATE_NODE) {
-    node = await updateNode(currentNode, schema, prompt, state)
+    node = await updateNode(currentNode, schema, prompt, state, dataId)
   }
 
   if (action === REMOVE_NODE) {
     node = currentNode
   }
 
-  const currentAction = {
+  const actionTask = {
     type: action,
     node,
   }
 
   return {
-    actions: [currentAction],
-    taskResults: [...state.taskResults, currentAction],
-    currentTaskIndex: state.currentTaskIndex + 1,
+    taskResults: [...state.taskResults, actionTask],
+    actions: [actionTask],
+    currentTaskIndex: index + 1,
   }
 }
 
 /**
  * 根据物料 Schema 和提示词生成完整节点
  */
-async function generateNode(materialSchema, prompt, state) {
+async function generateNode(materialSchema, prompt, state, dataId) {
   const agent = createAgent({
-    model: createChatModel(),
+    model: createNonStreamingModel(),
     // 给 Agent 提供查询 ECharts 知识库的能力
     tools: [searchEChartsOptions],
     // 约束 Agent 最终返回符合当前物料 Schema 的结构化节点
@@ -110,7 +110,7 @@ async function generateNode(materialSchema, prompt, state) {
       对于可选属性，如果用户没有明确要求，可以留空。
       如果是图表物料，使用的是 ECharts，props.option 必须使用 ECharts 的配置字段完成。
 
-      ${getDataSourcesPrompt(state, prompt)}
+      ${getDataSourcesPrompt(state, dataId)}
 
       如果需要确认 ECharts 配置字段、嵌套路径或字段含义，
       可以调用 search_echarts_options 查询 ECharts 官方配置。
@@ -127,13 +127,14 @@ async function generateNode(materialSchema, prompt, state) {
     ...node,
     id: crypto.randomUUID(),
     type: materialSchema.type,
+    dataId: dataId,
   }
 }
 
 /**
  * 根据当前节点、物料 Schema 和提示词生成修改后的节点
  */
-async function updateNode(currentNode, materialSchema, prompt, state) {
+async function updateNode(currentNode, materialSchema, prompt, state, dataId) {
   const agent = createAgent({
     model: createNonStreamingModel(),
     // 给 Agent 提供查询 ECharts 知识库的能力
@@ -150,7 +151,7 @@ async function updateNode(currentNode, materialSchema, prompt, state) {
       如果需要确认 ECharts 配置字段、嵌套路径或字段含义，
       可以调用 search_echarts_options 查询 ECharts 官方配置。
 
-      ${getDataSourcesPrompt(state, prompt)}
+      ${getDataSourcesPrompt(state, dataId)}
 
       规则：
        - 只能修改当前节点的 props、layout、style、dataId 等属性。
@@ -173,5 +174,6 @@ async function updateNode(currentNode, materialSchema, prompt, state) {
     ...node,
     id: currentNode.id,
     type: currentNode.type,
+    dataId: dataId ?? currentNode.dataId,
   }
 }
