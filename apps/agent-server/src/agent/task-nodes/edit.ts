@@ -27,6 +27,8 @@ import {
  * 从已有数据源和本轮结果中找出当前节点任务依赖的数据源
  */
 function getDataSourcesPrompt(state, prompt) {
+  // 从taskResults中取确保是最新的datasource
+  // 里的 node 是通用 payload 字段：节点动作放节点，数据源动作放数据源，所以取 item.node 是数据源对象
   const taskDataSources = state.taskResults
     .filter(item => [ADD_DATA_SOURCE, UPDATE_DATA_SOURCE].includes(item.type))
     .map(item => item.node)

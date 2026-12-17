@@ -4,23 +4,25 @@ import {
   handleDataSourceTask,
   handleEditTask,
   handleEditResult,
+  handleEventTask,
   handleMessageTask,
   handlePageTask,
   handlePlanEdit,
 } from './task-nodes/index.js'
 import { classifyTask } from './classification.js'
-import { ADD_DATA_SOURCE, UPDATE_DATA_SOURCE } from './action.js'
+import { ADD_DATA_SOURCE, SET_EVENT, UPDATE_DATA_SOURCE } from './action.js'
 
 function routeTask(state) {
   if (state.editPlan.length === 0) return END
 
-  const { action } = state.editPlan[state.currentTaskIndex] || {}
+  const task = state.editPlan[state.currentTaskIndex]
+  if (!task) return 'handleEditResult'
 
-  if (!action) return 'handleEditResult'
-
-  if ([ADD_DATA_SOURCE, UPDATE_DATA_SOURCE].includes(action)) {
+  if ([ADD_DATA_SOURCE, UPDATE_DATA_SOURCE].includes(task.action)) {
     return 'handleDataSourceTask'
   }
+
+  if (task.action === SET_EVENT) return 'handleEventTask'
 
   return 'handleEditTask'
 }
@@ -32,6 +34,7 @@ const builder = new StateGraph(State)
   .addNode('handlePageTask', handlePageTask)
   .addNode('handleEditTask', handleEditTask)
   .addNode('handleDataSourceTask', handleDataSourceTask)
+  .addNode('handleEventTask', handleEventTask)
   // 添加一个 planEdit 节点
   .addNode('handlePlanEdit', handlePlanEdit)
   .addNode('handleEditResult', handleEditResult)
@@ -44,6 +47,7 @@ const builder = new StateGraph(State)
   })
   .addConditionalEdges('handlePlanEdit', routeTask)
   .addConditionalEdges('handleDataSourceTask', routeTask)
+  .addConditionalEdges('handleEventTask', routeTask)
   .addConditionalEdges('handleEditTask', routeTask)
   .addEdge('handleMessageTask', END)
   .addEdge('handlePageTask', END)

@@ -27,6 +27,8 @@ export const State = new StateSchema({
     material: z.array(z.record(z.string(), z.json())),
     canvas: z.record(z.string(), z.json()),
     dataSource: z.record(z.string(), z.json()),
+    // 前端导入的 context-types.ts 原文，供模型理解事件运行时的类型
+    contextTypes: z.string(),
   }),
   // 用户意图
   classification: ClassificationSchema,

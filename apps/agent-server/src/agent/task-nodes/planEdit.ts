@@ -5,6 +5,7 @@ import {
   ADD_DATA_SOURCE,
   ADD_NODE,
   REMOVE_NODE,
+  SET_EVENT,
   UPDATE_DATA_SOURCE,
   UPDATE_NODE,
   ActionSchemaType,
@@ -19,6 +20,11 @@ export const PlanEditSchema = z.object({
   type: z.string().nullable().describe('节点的物料类型；数据源操作时为 null'),
   prompt: z.string().describe('传给后续执行节点的完整要求'),
   title: z.string().describe('用简短的方式，描述一下任务名称'),
+  eventName: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('修改事件时目标事件的名称，新增事件时为 null'),
 })
 
 export async function handlePlanEdit(state) {
@@ -26,9 +32,21 @@ export async function handlePlanEdit(state) {
     return {
       type: item.type,
       name: item.name,
+      eventOptions: item.eventOptions,
     }
   })
-  const nodes = state.page.nodes
+  const nodes = state.page.nodes.map(item => {
+    return {
+      id: item.id,
+      type: item.type,
+      name: item.name,
+      events: item.events?.map(event => ({
+        type: event.type,
+        name: event.name,
+        title: event.title,
+      })),
+    }
+  })
   const dataSources = state.dataSources.map(item => {
     return {
       id: item.id,
@@ -74,6 +92,15 @@ export async function handlePlanEdit(state) {
       type: z.null(),
       prompt: taskPromptSchema,
     }),
+    PlanEditSchema.extend({
+      action: z.literal(SET_EVENT),
+      id: z.string().describe('要设置事件的节点的 ID'),
+      type: materialTypeSchema,
+      eventName: z
+        .string()
+        .nullable()
+        .describe('修改时复制已有事件的 name；新增时为 null'),
+    }),
   ])
   const model = createNonStreamingModel().withStructuredOutput(
     z.object({
@@ -98,6 +125,13 @@ export async function handlePlanEdit(state) {
       - update_node 和 remove_node 必须复制已有节点的真实 id 和 type。
       - 节点操作的 type 必须是可用物料中的真实类型。
       - 每项 prompt 必须能独立说明该节点的内容、样式和布局要求。
+
+      事件相关规则：
+      - set_event 用于给已有节点新增或修改事件，必须复制触发节点的真实 id 和 type。
+      - 新增事件时 eventName 为 null，在 prompt 中写明事件类型、名称和交互逻辑，新增的时候 eventName 不能和已有名称重复。
+      - 同一种事件只能存在一个，如果用户要求新增一个已有类型的事件，应该修改已有事件，而不是新增。
+      - 修改事件时，从已有节点的 events 中找到目标事件，把它的真实 name 复制到 eventName，并在 prompt 中写明该事件的 type 和用户的需求。
+      - 事件涉及其他节点时，在 prompt 中写明目标节点的真实 id。
 
       数据源规则：
       - 用户要创建、添加、准备一份静态数据或 API 数据源时使用 add_data_source；type 为 null，id 必须是为新数据源生成的合法 UUID。
